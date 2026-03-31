@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="p-8 max-w-6xl mx-auto w-full h-full overflow-y-auto">
+  <a href="/health" class="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors mb-6">
+    <span class="material-icons" style="font-size:18px">arrow_back</span> Back to Profiling History
+  </a>
+
+  <div id="loading" class="flex items-center justify-center py-20">
+    <div class="text-center">
+      <span class="material-icons text-blue-400 animate-spin" style="font-size:48px">sync</span>
+      <p class="text-slate-500 mt-4">Loading run details...</p>
+    </div>
+  </div>
+
+  <div id="content" class="hidden">
+    <div class="flex items-start justify-between mb-8">
+      <div>
+        <h1 id="run-title" class="text-3xl font-bold text-slate-900 tracking-tight"></h1>
+        <p id="run-table" class="text-slate-500 mt-2"></p>
+      </div>
+      <div class="flex gap-3">
+        <button id="btn-rerun" onclick="rerun()" class="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-medium rounded-full text-sm transition-colors flex items-center gap-2 shadow-sm hover:bg-slate-50 disabled:opacity-50">
+          <span class="material-icons" style="font-size:18px">replay</span> Rerun
+        </button>
+        <button onclick="exportReport()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-full text-sm transition-colors flex items-center gap-2 shadow-sm">
+          <span class="material-icons" style="font-size:18px">download</span> Export Report
+        </button>
+      </div>
+    </div>
+    <div id="kpi-cards" class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8"></div>
+    <div id="col-profiles" class="hidden"></div>
+    <div id="gen-rules" class="hidden"></div>
+    <div id="exec-details" class="hidden"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const runId = '{{ run_id }}';
+let run = null;
+
+function renderRun() {
+  if (!run) return;
+  const r = run;
+  $('#run-title').textContent = `Run #${r.run_id}`;
+  $('#run-table').textContent = r.table_full_name;
+  const durStr = r.duration_seconds ? Number(r.duration_seconds).toFixed(1) + 's' : '—';
+  $('#kpi-cards').innerHTML = `
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Status</p>${statusBadge(r.status)}</div>
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Rows Profiled</p><h3 class="text-2xl font-bold text-slate-900">${formatNum(r.row_count)}</h3></div>
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Columns</p><h3 class="text-2xl font-bold text-slate-900">${r.column_count}</h3></div>
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Rules Generated</p><h3 class="text-2xl font-bold text-blue-600">${r.rules_generated}</h3></div>
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Duration</p><h3 class="text-2xl font-bold text-slate-900">${durStr}</h3></div>`;
+
+  if (r.column_profiles && r.column_profiles.length) {
+    show('#col-profiles');
+    $('#col-profiles').innerHTML = `<div class="bg-white rounded-3xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 overflow-hidden mb-8">
+      <div class="p-6 border-b border-slate-100"><h3 class="text-lg font-bold text-slate-900">Column Profiles</h3></div>
+      <div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+        <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+          <th class="p-4 pl-6 font-semibold">Column</th><th class="p-4 font-semibold">Non-Null</th><th class="p-4 font-semibold">Null</th><th class="p-4 font-semibold">Distinct</th><th class="p-4 font-semibold">Min</th><th class="p-4 font-semibold">Max</th><th class="p-4 font-semibold">Mean</th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100 text-sm">${r.column_profiles.map(c => `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="p-4 pl-6 font-medium text-slate-900">${escHtml(c.column_name)}</td>
+            <td class="p-4 text-slate-900">${formatNum(c.count_non_null)}</td>
+            <td class="p-4 ${c.count_null > 0 ? 'text-red-600 font-bold' : 'text-slate-500'}">${formatNum(c.count_null)}</td>
+            <td class="p-4 text-slate-500">${c.distinct_count != null ? c.distinct_count : '—'}</td>
+            <td class="p-4 text-slate-500 font-mono text-xs">${c.min_value != null ? escHtml(String(c.min_value)) : '—'}</td>
+            <td class="p-4 text-slate-500 font-mono text-xs">${c.max_value != null ? escHtml(String(c.max_value)) : '—'}</td>
+            <td class="p-4 text-slate-500">${c.mean != null ? Number(c.mean).toFixed(2) : '—'}</td>
+          </tr>`).join('')}</tbody>
+      </table></div></div>`;
+  }
+
+  if (r.rules && r.rules.length) {
+    show('#gen-rules');
+    const colLink = r.collection_id ? `<a href="/rules/collection/${encodeURIComponent(r.collection_id)}" class="text-sm font-medium text-blue-600 hover:text-blue-700">View Collection</a>` : '';
+    $('#gen-rules').innerHTML = `<div class="bg-white rounded-3xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 overflow-hidden mb-8">
+      <div class="p-6 border-b border-slate-100 flex justify-between items-center"><h3 class="text-lg font-bold text-slate-900">Generated Rules</h3>${colLink}</div>
+      <div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+        <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+          <th class="p-4 pl-6 font-semibold">Rule</th><th class="p-4 font-semibold">Column</th><th class="p-4 font-semibold">Expression</th><th class="p-4 font-semibold">Status</th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100 text-sm">${r.rules.map(ru => `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="p-4 pl-6 font-medium text-slate-900">${escHtml(ru.rule_name)}</td>
+            <td class="p-4 text-slate-500">${escHtml(ru.column_name || '—')}</td>
+            <td class="p-4 text-slate-500 font-mono text-xs">${escHtml(ru.expression || '—')}</td>
+            <td class="p-4">${statusBadge(ru.status || 'pending')}</td>
+          </tr>`).join('')}</tbody>
+      </table></div></div>`;
+  }
+
+  show('#exec-details');
+  $('#exec-details').innerHTML = `<div class="bg-white rounded-3xl p-6 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 mb-8">
+    <h3 class="text-lg font-bold text-slate-900 mb-4">Execution Details</h3>
+    <div class="grid grid-cols-2 gap-4 text-sm">
+      <div><p class="text-slate-500 font-medium">Started</p><p class="font-medium text-slate-900">${escHtml(r.started_at)}</p></div>
+      <div><p class="text-slate-500 font-medium">Completed</p><p class="font-medium text-slate-900">${escHtml(r.completed_at || '—')}</p></div>
+      <div><p class="text-slate-500 font-medium">Engine</p><p class="font-medium text-slate-900">DQX Profiler</p></div>
+      <div><p class="text-slate-500 font-medium">Table</p><p class="font-medium text-slate-900 font-mono text-xs">${escHtml(r.table_full_name)}</p></div>
+    </div></div>`;
+}
+
+async function rerun() {
+  if (!run) return;
+  const btn = $('#btn-rerun');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="material-icons" style="font-size:18px">sync</span> Running...`;
+  try {
+    run = await api.post(`/profiling/runs/${encodeURIComponent(run.run_id)}/rerun`);
+    renderRun();
+  } catch(e) {}
+  btn.disabled = false;
+  btn.innerHTML = `<span class="material-icons" style="font-size:18px">replay</span> Rerun`;
+}
+
+function exportReport() {
+  if (!run) return;
+  downloadJson(run, `profile-run-${run.run_id}.json`);
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  try { run = await api.get(`/profiling/runs/${encodeURIComponent(runId)}`); } catch(e) {}
+  hide('#loading'); show('#content');
+  renderRun();
+});
+</script>
+{% endblock %}

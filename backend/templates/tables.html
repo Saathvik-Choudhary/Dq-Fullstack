@@ -1,0 +1,102 @@
+{% extends "base_sidebar.html" %}
+{% block page_content %}
+<div class="p-8 max-w-6xl mx-auto w-full h-full overflow-y-auto">
+  <a id="back-link" href="/schemas" class="hidden items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors mb-6">
+    <span class="material-icons" style="font-size:18px">arrow_back</span> Back to Schemas
+  </a>
+
+  <div class="flex items-start justify-between mb-8">
+    <div>
+      <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Table Explorer</h1>
+      <p id="subtitle" class="text-slate-500 mt-2 text-base">Select a catalog and schema to browse tables</p>
+    </div>
+    <div id="search-wrap" class="relative hidden">
+      <span class="material-icons absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" style="font-size:18px">search</span>
+      <input id="search" type="text" placeholder="Search tables..."
+        class="pl-10 pr-4 py-2 bg-slate-100 border-transparent rounded-full text-sm focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none w-64 transition-all placeholder:text-slate-400">
+    </div>
+  </div>
+
+  <div id="loading" class="hidden flex items-center justify-center py-20">
+    <div class="text-center">
+      <span class="material-icons text-blue-400 animate-spin" style="font-size:48px">sync</span>
+      <p class="text-slate-500 mt-4">Loading tables...</p>
+    </div>
+  </div>
+
+  <div id="no-schema" class="hidden text-center py-20 text-slate-400">
+    <span class="material-icons mb-4" style="font-size:48px">table_chart</span>
+    <p class="font-medium">Navigate via Catalogs &rarr; Schemas &rarr; Tables</p>
+    <a href="/catalog" class="text-blue-600 text-sm font-medium mt-2 inline-block hover:underline">Start from Catalogs</a>
+  </div>
+
+  <div id="table-wrap" class="hidden bg-white rounded-3xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 overflow-hidden mb-8">
+    <table class="w-full text-left border-collapse">
+      <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+        <th class="p-5 pl-6 font-semibold">Table Name</th><th class="p-5 font-semibold">Type</th>
+        <th class="p-5 font-semibold">Format</th><th class="p-5 font-semibold">Owner</th>
+      </tr></thead>
+      <tbody id="tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+    </table>
+    <div id="table-footer" class="p-4 border-t border-slate-100 text-sm text-slate-500"></div>
+  </div>
+
+  <div id="empty" class="hidden text-center py-20 text-slate-400">
+    <span class="material-icons mb-4" style="font-size:48px">search_off</span>
+    <p id="empty-msg" class="font-medium">No tables found</p>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+let tables = [], filtered = [];
+const params = new URLSearchParams(location.search);
+const selectedCatalog = params.get('catalog') || '';
+const selectedSchema = params.get('schema') || '';
+
+function renderTables() {
+  if (!filtered.length && selectedSchema) {
+    hide('#table-wrap'); show('#empty');
+    $('#empty-msg').textContent = `No tables found in ${selectedCatalog}.${selectedSchema}`;
+    return;
+  }
+  hide('#empty');
+  if (!filtered.length) return;
+  show('#table-wrap');
+  $('#tbody').innerHTML = filtered.map(t => {
+    const full = `${selectedCatalog}.${selectedSchema}.${t.name}`;
+    return `<tr class="hover:bg-slate-50 transition-colors cursor-pointer group" onclick="location.href='/catalog/dataset/${encodeURIComponent(full)}'">
+      <td class="p-5 pl-6"><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><span class="material-icons">table_chart</span></div><div><p class="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">${escHtml(t.name)}</p><p class="text-xs text-slate-400 mt-0.5">${escHtml(t.comment || '')}</p></div></div></td>
+      <td class="p-5"><span class="px-2.5 py-1 bg-slate-100 text-slate-600 rounded text-[10px] font-bold uppercase tracking-wider">${escHtml(t.table_type || 'TABLE')}</span></td>
+      <td class="p-5"><span class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded text-[10px] font-bold uppercase tracking-wider">${escHtml(t.data_source_format || 'DELTA')}</span></td>
+      <td class="p-5 text-slate-500 font-medium">${escHtml(t.owner || '—')}</td>
+    </tr>`;
+  }).join('');
+  $('#table-footer').textContent = `Showing ${filtered.length} table(s)`;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!selectedCatalog || !selectedSchema) {
+    show('#no-schema'); return;
+  }
+  const bl = $('#back-link');
+  bl.href = `/schemas?catalog=${encodeURIComponent(selectedCatalog)}`;
+  bl.classList.remove('hidden'); bl.style.display = 'inline-flex';
+  $('#subtitle').innerHTML = `Tables in <span class="font-semibold text-blue-700">${escHtml(selectedCatalog)}.${escHtml(selectedSchema)}</span>`;
+  show('#loading');
+  try {
+    tables = await api.get(`/catalogs/${encodeURIComponent(selectedCatalog)}/schemas/${encodeURIComponent(selectedSchema)}/tables`);
+    filtered = tables;
+  } catch(e) { tables = []; filtered = []; }
+  hide('#loading');
+  if (tables.length) show('#search-wrap');
+  renderTables();
+
+  $('#search').addEventListener('input', (ev) => {
+    const q = ev.target.value.toLowerCase();
+    filtered = tables.filter(t => t.name.toLowerCase().includes(q));
+    renderTables();
+  });
+});
+</script>
+{% endblock %}

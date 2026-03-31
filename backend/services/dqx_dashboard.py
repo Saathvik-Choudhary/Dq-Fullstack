@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime, timezone
+from typing import Optional
 
 from backend.config import get_settings
 from backend.services.databricks_service import execute_sql
@@ -53,7 +54,7 @@ def get_at_risk_tables() -> list[dict]:
     """)
 
 
-def get_alerts(acknowledged: bool | None = None) -> list[dict]:
+def get_alerts(acknowledged: Optional[bool] = None) -> list[dict]:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
     where = ""

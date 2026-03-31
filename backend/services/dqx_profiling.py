@@ -3,6 +3,7 @@
 import uuid
 import json
 from datetime import datetime, timezone
+from typing import Optional
 
 from backend.config import get_settings
 from backend.services.databricks_service import get_workspace_client, execute_sql
@@ -128,7 +129,7 @@ def get_profile_runs(time_filter: str = "30d") -> list[dict]:
     """)
 
 
-def get_profile_run_detail(run_id: str) -> dict | None:
+def get_profile_run_detail(run_id: str) -> Optional[dict]:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
     rows = execute_sql(f"SELECT * FROM {prefix}.profile_runs WHERE run_id = '{run_id}'")

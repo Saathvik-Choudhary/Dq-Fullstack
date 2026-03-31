@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="min-h-screen bg-[#f8fafc] flex items-center justify-center p-6">
+  <div class="w-full max-w-2xl">
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-blue-600 text-white mb-4">
+        <span class="material-icons" style="font-size:32px">shield</span>
+      </div>
+      <h1 class="text-3xl font-bold text-slate-900 tracking-tight">UnityTrust Setup</h1>
+      <p id="subtitle" class="text-slate-500 mt-2 max-w-lg mx-auto">Configure the connection to your Azure Databricks workspace. This wizard will create the required metadata tables automatically.</p>
+      <a id="back-link" href="/dashboard" class="hidden inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 mt-2 font-medium">
+        <span class="material-icons" style="font-size:16px">arrow_back</span> Back to Dashboard
+      </a>
+    </div>
+
+    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 mb-6">
+      <div class="flex items-start gap-3">
+        <span class="material-icons text-amber-600 mt-0.5 shrink-0">info</span>
+        <div class="text-sm">
+          <p class="font-bold text-amber-800 mb-2">Prerequisites</p>
+          <ul class="space-y-1.5 text-amber-700">
+            <li class="flex items-start gap-2"><span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded mt-0.5 shrink-0">1</span><span><strong>SQL Warehouse</strong> must be running. The app's service principal needs <code class="bg-amber-100 px-1 rounded">CAN USE</code> permission on it.</span></li>
+            <li class="flex items-start gap-2"><span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded mt-0.5 shrink-0">2</span><span><strong>Unity Catalog</strong> must be enabled. Service principal needs <code class="bg-amber-100 px-1 rounded">CREATE CATALOG</code> on the metastore, or <code class="bg-amber-100 px-1 rounded">USE CATALOG</code> + <code class="bg-amber-100 px-1 rounded">CREATE SCHEMA</code> if the catalog already exists.</span></li>
+            <li class="flex items-start gap-2"><span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded mt-0.5 shrink-0">3</span><span><strong>Service Principal</strong> (auto-assigned by Databricks Apps) must have <code class="bg-amber-100 px-1 rounded">SELECT</code> on the catalogs/schemas/tables you want to profile.</span></li>
+            <li class="flex items-start gap-2"><span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded mt-0.5 shrink-0">4</span><span><strong>DQX Output</strong>: To run quality checks, the service principal also needs <code class="bg-amber-100 px-1 rounded">CREATE TABLE</code> on the source table's schema (DQX writes <code class="bg-amber-100 px-1 rounded">_dq_output</code> / <code class="bg-amber-100 px-1 rounded">_dq_quarantine</code> tables alongside your data).</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-3xl shadow-[0_4px_20px_-4px_rgba(6,81,237,0.12)] border border-slate-100 overflow-hidden">
+      <div class="px-8 pt-6 pb-4 border-b border-slate-100">
+        <div id="step-indicator" class="flex items-center gap-3"></div>
+      </div>
+      <div id="step-0" class="p-8 hidden"></div>
+      <div id="step-1" class="p-8 hidden"></div>
+      <div id="step-2" class="p-8 hidden"></div>
+      <div id="step-3" class="p-8 hidden"></div>
+    </div>
+    <p class="text-center text-xs text-slate-400 mt-6">&copy; 2026 UnityTrust Data Observability</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/setup.js"></script>
+{% endblock %}

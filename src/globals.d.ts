@@ -1,1 +1,0 @@
-/* Global type declarations for UnityTrust DQ App */

@@ -1,0 +1,85 @@
+{% extends "base_sidebar.html" %}
+{% block page_content %}
+<div class="p-8 max-w-6xl mx-auto w-full h-full overflow-y-auto">
+  <div class="flex items-start justify-between mb-8">
+    <div>
+      <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Catalog Explorer</h1>
+      <p id="subtitle" class="text-slate-500 mt-2 text-base">Loading catalogs...</p>
+    </div>
+    <div class="relative">
+      <span class="material-icons absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" style="font-size:18px">search</span>
+      <input id="search" type="text" placeholder="Search catalogs..."
+        class="pl-10 pr-4 py-2 bg-slate-100 border-transparent rounded-full text-sm focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none w-64 transition-all placeholder:text-slate-400">
+    </div>
+  </div>
+
+  <div id="loading" class="flex items-center justify-center py-20">
+    <div class="text-center">
+      <span class="material-icons text-blue-400 animate-spin" style="font-size:48px">sync</span>
+      <p class="text-slate-500 mt-4">Connecting to Unity Catalog...</p>
+    </div>
+  </div>
+
+  <div id="error-box" class="hidden bg-red-50 border border-red-200 rounded-2xl p-6 mb-8">
+    <div class="flex items-center gap-3">
+      <span class="material-icons text-red-500">error</span>
+      <div><p class="font-bold text-red-800">Connection Error</p><p id="error-msg" class="text-sm text-red-600 mt-1"></p></div>
+    </div>
+  </div>
+
+  <div id="table-wrap" class="hidden bg-white rounded-3xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 overflow-hidden mb-8">
+    <table class="w-full text-left border-collapse">
+      <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+        <th class="p-5 pl-6 font-semibold">Catalog Name</th><th class="p-5 font-semibold">Owner</th>
+        <th class="p-5 font-semibold">Description</th><th class="p-5 font-semibold">Action</th>
+      </tr></thead>
+      <tbody id="tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+    </table>
+  </div>
+
+  <div class="mt-8 pt-6 border-t border-slate-200 flex justify-between items-center text-xs text-slate-500 pb-8">
+    <p>&copy; 2026 UnityTrust Data Observability</p>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+let catalogs = [], filtered = [];
+
+function renderTable() {
+  if (!filtered.length) {
+    hide('#table-wrap');
+    $('#tbody').innerHTML = '';
+    return;
+  }
+  show('#table-wrap');
+  $('#tbody').innerHTML = filtered.map(c => `
+    <tr class="hover:bg-slate-50 transition-colors cursor-pointer group" onclick="location.href='/schemas?catalog=${encodeURIComponent(c.name)}'">
+      <td class="p-5 pl-6"><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><span class="material-icons">dns</span></div><p class="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">${escHtml(c.name)}</p></div></td>
+      <td class="p-5 text-slate-500 font-medium">${escHtml(c.owner || '—')}</td>
+      <td class="p-5 text-slate-500">${escHtml(c.comment || 'No description')}</td>
+      <td class="p-5"><button class="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-full text-xs font-bold hover:bg-blue-100 transition-colors">Browse Schemas</button></td>
+    </tr>`).join('');
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    catalogs = await api.get('/catalogs');
+    filtered = catalogs;
+    $('#subtitle').textContent = `Browsing ${filtered.length} catalog(s) from Unity Catalog`;
+    hide('#loading');
+    renderTable();
+  } catch(e) {
+    hide('#loading');
+    show('#error-box');
+    $('#error-msg').textContent = e.message;
+  }
+  $('#search').addEventListener('input', (ev) => {
+    const q = ev.target.value.toLowerCase();
+    filtered = catalogs.filter(c => c.name.toLowerCase().includes(q) || (c.comment||'').toLowerCase().includes(q));
+    $('#subtitle').textContent = `Browsing ${filtered.length} catalog(s) from Unity Catalog`;
+    renderTable();
+  });
+});
+</script>
+{% endblock %}

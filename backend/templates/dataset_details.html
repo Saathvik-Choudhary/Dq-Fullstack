@@ -1,0 +1,153 @@
+{% extends "base_sidebar.html" %}
+{% block page_content %}
+<div class="p-8 max-w-6xl mx-auto w-full h-full overflow-y-auto">
+  <a href="/catalog" class="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors mb-6">
+    <span class="material-icons" style="font-size:18px">arrow_back</span> Back to Catalog
+  </a>
+
+  <div id="loading" class="flex items-center justify-center py-20">
+    <div class="text-center">
+      <span class="material-icons text-blue-400 animate-spin" style="font-size:48px">sync</span>
+      <p class="text-slate-500 mt-4">Loading table details...</p>
+    </div>
+  </div>
+
+  <div id="content" class="hidden">
+    <div class="flex items-start justify-between mb-8">
+      <div class="flex items-center gap-4">
+        <div class="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+          <span class="material-icons" style="font-size:32px">table_chart</span>
+        </div>
+        <div>
+          <h1 id="table-name" class="text-3xl font-bold text-slate-900 tracking-tight"></h1>
+          <div id="table-badges" class="flex items-center gap-3 mt-2"></div>
+        </div>
+      </div>
+      <div class="flex gap-3">
+        <button id="btn-profile" onclick="runProfile()" class="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-medium rounded-full text-sm transition-colors flex items-center gap-2 shadow-sm hover:bg-slate-50 disabled:opacity-50">
+          <span class="material-icons" style="font-size:18px">play_arrow</span> Run Profile
+        </button>
+        <a href="/rules" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-full text-sm transition-colors flex items-center gap-2 shadow-sm">
+          <span class="material-icons" style="font-size:18px">edit</span> View Rules
+        </a>
+      </div>
+    </div>
+
+    <div id="profile-msg" class="hidden mb-6 p-4 rounded-xl text-sm font-medium"></div>
+
+    <div id="kpi-cards" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8"></div>
+
+    <div class="flex gap-6 border-b border-slate-200 mb-8">
+      <button onclick="setTab('Overview')" id="tab-Overview" class="pb-4 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors">Overview</button>
+      <button onclick="setTab('Schema')" id="tab-Schema" class="pb-4 text-sm font-bold text-blue-600 border-b-2 border-blue-600">Schema</button>
+      <button onclick="setTab('Metadata')" id="tab-Metadata" class="pb-4 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors">Metadata</button>
+    </div>
+
+    <div id="panel-Schema" class="hidden"></div>
+    <div id="panel-Metadata" class="hidden"></div>
+    <div id="panel-Overview" class="hidden text-center py-12 text-slate-400">
+      <span class="material-icons mb-4" style="font-size:48px">analytics</span>
+      <p class="font-medium">Run a profile to see quality metrics</p>
+      <p class="text-sm mt-1">Click "Run Profile" to analyze this table with DQX</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+const datasetName = '{{ dataset_name }}';
+let table = null, activeTab = 'Schema';
+const parts = datasetName.split('.');
+const [catalog, schema, tableName] = parts.length === 3 ? parts : ['','',''];
+
+function setTab(tab) {
+  activeTab = tab;
+  ['Overview','Schema','Metadata'].forEach(t => {
+    const btn = $(`#tab-${t}`), panel = $(`#panel-${t}`);
+    if (t === tab) {
+      btn.className = 'pb-4 text-sm font-bold text-blue-600 border-b-2 border-blue-600';
+      panel.classList.remove('hidden');
+    } else {
+      btn.className = 'pb-4 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors';
+      panel.classList.add('hidden');
+    }
+  });
+}
+
+function renderContent() {
+  if (!table) return;
+  const t = table;
+  $('#table-name').textContent = t.name;
+  let badges = '';
+  if (t.data_source_format) badges += `<span class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded text-xs font-bold uppercase tracking-wider">${escHtml(t.data_source_format)}</span>`;
+  if (t.table_type) badges += `<span class="px-2.5 py-1 bg-slate-100 text-slate-600 rounded text-xs font-bold uppercase tracking-wider">${escHtml(t.table_type)}</span>`;
+  badges += `<span class="text-sm text-slate-500 font-medium">${escHtml(t.catalog_name)}.${escHtml(t.schema_name)}.${escHtml(t.name)}</span>`;
+  $('#table-badges').innerHTML = badges;
+
+  const cols = t.columns || [];
+  $('#kpi-cards').innerHTML = `
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Columns</p><h3 class="text-2xl font-bold text-slate-900">${cols.length}</h3></div>
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Format</p><h3 class="text-2xl font-bold text-slate-900">${escHtml(t.data_source_format || 'Delta')}</h3></div>
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Owner</p><h3 class="text-lg font-bold text-slate-900 truncate">${escHtml(t.owner || '—')}</h3></div>
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Updated</p><h3 class="text-lg font-bold text-slate-900">${escHtml(t.updated_at || '—')}</h3></div>`;
+
+  $('#panel-Schema').innerHTML = `<div class="bg-white rounded-3xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 overflow-hidden mb-8">
+    <div class="p-6 border-b border-slate-100"><h3 class="text-lg font-bold text-slate-900">Column Schema</h3></div>
+    <div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+      <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+        <th class="p-4 pl-6 font-semibold">#</th><th class="p-4 font-semibold">Column</th><th class="p-4 font-semibold">Type</th><th class="p-4 font-semibold">Nullable</th><th class="p-4 font-semibold">Comment</th>
+      </tr></thead>
+      <tbody class="divide-y divide-slate-100 text-sm">${cols.map(c => `
+        <tr class="hover:bg-slate-50 transition-colors">
+          <td class="p-4 pl-6 text-slate-400">${c.position}</td>
+          <td class="p-4 font-medium text-slate-900">${escHtml(c.name)}</td>
+          <td class="p-4 text-slate-500 font-mono text-xs">${escHtml(c.type_text || c.type_name)}</td>
+          <td class="p-4"><span class="${c.nullable ? 'text-amber-600' : 'text-emerald-600'} text-xs font-bold">${c.nullable ? 'YES' : 'NO'}</span></td>
+          <td class="p-4 text-slate-500 text-xs">${escHtml(c.comment || '—')}</td>
+        </tr>`).join('')}</tbody>
+    </table></div></div>`;
+
+  $('#panel-Metadata').innerHTML = `<div class="bg-white rounded-3xl p-6 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 mb-8">
+    <h3 class="text-lg font-bold text-slate-900 mb-4">Metadata</h3>
+    <div class="space-y-4 text-sm">
+      <div><p class="text-slate-500 font-medium mb-1">Owner</p><p class="font-medium text-slate-900">${escHtml(t.owner || '—')}</p></div>
+      <div><p class="text-slate-500 font-medium mb-1">Storage Location</p><p class="font-mono text-xs text-slate-900 break-all">${escHtml(t.storage_location || '—')}</p></div>
+      <div><p class="text-slate-500 font-medium mb-1">Format</p><p class="font-medium text-slate-900">${escHtml(t.data_source_format || 'Delta Lake')}</p></div>
+      <div><p class="text-slate-500 font-medium mb-1">Description</p><p class="text-slate-900">${escHtml(t.comment || 'No description provided')}</p></div>
+    </div></div>`;
+
+  setTab(activeTab);
+}
+
+async function runProfile() {
+  if (!table) return;
+  const btn = $('#btn-profile');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="material-icons" style="font-size:18px">sync</span> Profiling...`;
+  const msg = $('#profile-msg');
+  hide(msg);
+  try {
+    const fullName = `${table.catalog_name}.${table.schema_name}.${table.name}`;
+    const r = await api.post('/profiling/run', { table_full_name: fullName });
+    msg.className = 'mb-6 p-4 rounded-xl text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+    msg.textContent = `Profile completed: ${r.rules_generated} rules generated, ${r.column_count} columns analyzed in ${(r.duration_seconds||0).toFixed(1)}s`;
+    show(msg);
+  } catch(e) {
+    msg.className = 'mb-6 p-4 rounded-xl text-sm font-medium bg-red-50 text-red-700 border border-red-200';
+    msg.textContent = `Profiling failed: ${e.message}`;
+    show(msg);
+  }
+  btn.disabled = false;
+  btn.innerHTML = `<span class="material-icons" style="font-size:18px">play_arrow</span> Run Profile`;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!catalog) return;
+  try {
+    table = await api.get(`/tables/${encodeURIComponent(catalog)}/${encodeURIComponent(schema)}/${encodeURIComponent(tableName)}`);
+  } catch(e) {}
+  hide('#loading'); show('#content');
+  renderContent();
+});
+</script>
+{% endblock %}

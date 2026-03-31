@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="p-8 max-w-6xl mx-auto w-full h-full overflow-y-auto">
+  <a href="/rules" class="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors mb-6">
+    <span class="material-icons" style="font-size:18px">arrow_back</span> Back to Rule Library
+  </a>
+
+  <div id="loading" class="flex items-center justify-center py-20">
+    <div class="text-center">
+      <span class="material-icons text-blue-400 animate-spin" style="font-size:48px">sync</span>
+      <p class="text-slate-500 mt-4">Loading rules...</p>
+    </div>
+  </div>
+
+  <div id="content" class="hidden">
+    <div class="flex items-start justify-between mb-8">
+      <div>
+        <h1 id="col-title" class="text-3xl font-bold text-slate-900 tracking-tight"></h1>
+        <p id="col-table" class="text-slate-500 mt-2"></p>
+        <div id="col-stats" class="flex gap-4 mt-3 text-sm"></div>
+      </div>
+      <div class="flex gap-3">
+        <button id="btn-accept-all" onclick="acceptAllRules()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-full text-sm transition-colors flex items-center gap-2 shadow-sm disabled:opacity-50">
+          <span class="material-icons" style="font-size:18px">done_all</span> Accept All
+        </button>
+        <button id="btn-apply" onclick="applyRules()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-full text-sm transition-colors flex items-center gap-2 shadow-sm disabled:opacity-50">
+          <span class="material-icons" style="font-size:18px">play_arrow</span> Apply Rules
+        </button>
+      </div>
+    </div>
+
+    <div id="message-box" class="hidden mb-6 p-4 rounded-xl text-sm font-medium"></div>
+    <div id="rules-list" class="space-y-3"></div>
+
+    <div id="empty" class="hidden text-center py-20 text-slate-400">
+      <span class="material-icons mb-4" style="font-size:48px">rule</span>
+      <p class="font-medium">No rules in this collection</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const collectionId = '{{ collection_id }}';
+let rules = [], tableFullName = '', processing = false;
+
+function counts() {
+  return {
+    accepted: rules.filter(r => r.status === 'accepted').length,
+    rejected: rules.filter(r => r.status === 'rejected').length,
+    pending: rules.filter(r => r.status === 'pending').length,
+  };
+}
+
+function renderHeader() {
+  const c = counts();
+  $('#col-title').textContent = collectionId;
+  $('#col-table').textContent = tableFullName;
+  $('#col-stats').innerHTML = `<span class="text-emerald-600 font-bold">${c.accepted} accepted</span><span class="text-red-600 font-bold">${c.rejected} rejected</span><span class="text-amber-600 font-bold">${c.pending} pending</span>`;
+  $('#btn-accept-all').disabled = c.pending === 0 || processing;
+  $('#btn-apply').disabled = c.accepted === 0 || processing;
+}
+
+function ruleIcon(status) {
+  if (status === 'accepted') return ['bg-emerald-50 text-emerald-600', 'check_circle'];
+  if (status === 'rejected') return ['bg-red-50 text-red-600', 'cancel'];
+  return ['bg-amber-50 text-amber-600', 'help_outline'];
+}
+
+function renderRules() {
+  if (!rules.length) { show('#empty'); return; }
+  hide('#empty');
+  $('#rules-list').innerHTML = rules.map((r, i) => {
+    const [iconCls, iconName] = ruleIcon(r.status);
+    const colTag = r.column_name ? `<span class="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded mr-2">${escHtml(r.column_name)}</span>` : '';
+    const levelCls = r.level === 'error' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700';
+    const conf = r.confidence ? `<span class="text-xs text-slate-400">Confidence: ${Math.round(r.confidence * 100)}%</span>` : '';
+    const actions = r.status === 'pending'
+      ? `<div class="flex gap-2 ml-4">
+          <button onclick="acceptRule(${i})" class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 hover:bg-emerald-100 flex items-center justify-center transition-colors disabled:opacity-50"><span class="material-icons" style="font-size:20px">check</span></button>
+          <button onclick="rejectRule(${i})" class="w-9 h-9 rounded-full bg-red-50 text-red-600 hover:bg-red-100 flex items-center justify-center transition-colors disabled:opacity-50"><span class="material-icons" style="font-size:20px">close</span></button>
+        </div>`
+      : `<div class="ml-4"><span class="px-3 py-1 rounded-full text-xs font-bold ${r.status === 'accepted' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">${r.status}</span></div>`;
+    return `<div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 flex items-center justify-between">
+      <div class="flex items-start gap-4 flex-1">
+        <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${iconCls}"><span class="material-icons">${iconName}</span></div>
+        <div class="flex-1">
+          <p class="font-bold text-slate-900">${escHtml(r.rule_name)}</p>
+          <p class="text-sm text-slate-500 mt-1">${colTag}${escHtml(r.expression)}</p>
+          <div class="flex items-center gap-3 mt-2"><span class="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${levelCls}">${escHtml(r.level)}</span>${conf}</div>
+        </div>
+      </div>${actions}</div>`;
+  }).join('');
+}
+
+async function acceptRule(idx) {
+  if (processing) return;
+  processing = true;
+  try { await api.put(`/rules/${encodeURIComponent(rules[idx].rule_id)}/accept`); rules[idx].status = 'accepted'; } catch(e) {}
+  processing = false;
+  renderHeader(); renderRules();
+}
+
+async function rejectRule(idx) {
+  if (processing) return;
+  processing = true;
+  try { await api.put(`/rules/${encodeURIComponent(rules[idx].rule_id)}/reject`); rules[idx].status = 'rejected'; } catch(e) {}
+  processing = false;
+  renderHeader(); renderRules();
+}
+
+async function acceptAllRules() {
+  if (processing) return;
+  processing = true;
+  renderHeader();
+  try {
+    const result = await api.post(`/rules/collections/${encodeURIComponent(collectionId)}/accept-all`);
+    rules.forEach(r => { if (r.status === 'pending') r.status = 'accepted'; });
+    showMsg(`${result.accepted_count} rules accepted`, false);
+  } catch(e) { showMsg(`Failed to accept rules: ${e.message}`, true); }
+  processing = false;
+  renderHeader(); renderRules();
+}
+
+async function applyRules() {
+  processing = true;
+  const btn = $('#btn-apply');
+  btn.innerHTML = `<span class="material-icons animate-spin" style="font-size:18px">sync</span> Applying...`;
+  btn.disabled = true;
+  try {
+    const result = await api.post('/rules/apply', { collection_id: collectionId, table_full_name: tableFullName });
+    showMsg(`Quality check complete: ${result.valid_rows} valid, ${result.error_rows} errors. Trust score: ${result.trust_score}/10`, false);
+  } catch(e) { showMsg(`Failed to apply rules: ${e.message}`, true); }
+  processing = false;
+  btn.innerHTML = `<span class="material-icons" style="font-size:18px">play_arrow</span> Apply Rules`;
+  renderHeader();
+}
+
+function showMsg(text, isError) {
+  const el = $('#message-box');
+  el.className = isError
+    ? 'mb-6 p-4 rounded-xl text-sm font-medium bg-red-50 text-red-700 border border-red-200'
+    : 'mb-6 p-4 rounded-xl text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+  el.textContent = text;
+  show(el);
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const data = await api.get(`/rules/collections/${encodeURIComponent(collectionId)}`);
+    rules = data.rules; tableFullName = data.table_full_name;
+  } catch(e) { rules = []; }
+  hide('#loading'); show('#content');
+  renderHeader(); renderRules();
+});
+</script>
+{% endblock %}

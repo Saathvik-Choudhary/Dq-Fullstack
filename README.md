@@ -1,135 +1,93 @@
 # UnityTrust Data Observability
 
-Data quality profiling and monitoring for Azure Databricks Unity Catalog, powered by the DQX library.
+A secure, fully-Python data quality application for Azure Databricks. Profiles tables, auto-generates DQ rules via the DQX library, executes quality checks, and tracks anomalies — all through Unity Catalog.
 
 ## Architecture
 
-- **Frontend**: Angular 21 SPA (Tailwind CSS, Material Icons)
-- **Backend**: Python FastAPI (DQX library, Databricks SDK)
-- **Deployment**: Azure Databricks Apps
-- **Storage**: Unity Catalog Delta tables
+- **Backend**: Python FastAPI serving Jinja2 HTML templates and REST APIs
+- **Frontend**: Server-rendered HTML with Tailwind CSS (CDN) and vanilla JavaScript
+- **Data Layer**: Unity Catalog Delta tables for metadata; DQX library for profiling and checks
+- **Auth**: Databricks Apps service principal (auto-injected OAuth)
 
-## Prerequisites
-
-- Node.js 20+
-- Python 3.10+
-- Azure Databricks workspace with Unity Catalog enabled
-- A running SQL Warehouse
-
-## Local Development
-
-### Frontend
-
-```bash
-npm install
-npm start
-```
-
-The Angular dev server runs on `http://localhost:4200` and proxies `/api/*` to the FastAPI backend.
-
-### Backend
-
-```bash
-pip install -r backend/requirements.txt
-cp .env.example .env
-# Edit .env with your Databricks credentials
-uvicorn backend.main:app --reload --port 8000
-```
-
-### Environment Variables
-
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `DATABRICKS_HOST` | Workspace URL (auto-injected in Databricks Apps) | Local dev only |
-| `DATABRICKS_TOKEN` | Personal access token (auto-injected in Databricks Apps) | Local dev only |
-| `DATABRICKS_WAREHOUSE_ID` | SQL Warehouse ID | Yes |
-| `DQ_APP_CATALOG` | Catalog for app metadata (default: `dq_app`) | No |
-| `DQ_APP_SCHEMA` | Schema for app metadata (default: `metadata`) | No |
-| `APP_ENV` | `dev`, `test`, or `prod` | No |
-
-## Deploying to Azure Databricks
-
-### Step 1: Build the frontend
-
-```bash
-npm install
-npm run build:prod
-```
-
-This produces `dist/browser/browser/` which FastAPI serves as static files.
-
-### Step 2: Deploy via Databricks CLI
-
-```bash
-# Install Databricks CLI if not already installed
-pip install databricks-cli
-
-# Configure authentication
-databricks configure --host https://your-workspace.azuredatabricks.net
-
-# Deploy the app
-databricks apps deploy unitytrust --source-code-path . --app-config app.yaml
-```
-
-### Step 3: First-time setup
-
-1. Open the deployed app URL in your browser
-2. You'll be redirected to the **Setup Wizard** automatically
-3. Enter your **SQL Warehouse ID**
-4. Click **Test Connection** to verify
-5. Choose a catalog/schema name for metadata storage
-6. Click **Initialize** — the app auto-creates all required tables
-
-### What the setup creates
-
-The app provisions 4 Delta tables in your chosen catalog/schema:
-
-| Table | Purpose |
-|-------|---------|
-| `profile_runs` | Profiling execution history |
-| `quality_rules` | DQ rule definitions and statuses |
-| `dq_metrics` | Quality check results and trust scores |
-| `alerts` | Quality incident tracking |
-
-### Required permissions
-
-The Databricks Apps service principal needs:
-
-- `CAN USE` on the SQL Warehouse
-- `CREATE CATALOG` on the metastore (or `USE CATALOG` + `CREATE SCHEMA` if the catalog exists)
-- `SELECT` on any tables you want to profile
-- `CREATE TABLE` on source schemas where you apply quality checks (DQX creates `_dq_output` / `_dq_quarantine` tables)
+No Node.js, no Angular, no external API calls — everything runs as a single Python process.
 
 ## Project Structure
 
 ```
-├── app.yaml                  # Databricks Apps deployment config
+├── app.yaml                    # Databricks Apps deployment config
+├── requirements.txt            # Python dependencies
 ├── backend/
-│   ├── main.py               # FastAPI entry point
-│   ├── config.py             # Settings with persistent runtime config
-│   ├── routers/              # API route handlers
-│   │   ├── setup.py          # Setup wizard endpoints
-│   │   ├── catalog.py        # Unity Catalog browsing
-│   │   ├── profiling.py      # DQX profiling
-│   │   ├── rules.py          # Rule management
-│   │   ├── dashboard.py      # Dashboard analytics
-│   │   └── alerts.py         # Alert management
-│   ├── services/             # Business logic
-│   │   ├── databricks_service.py  # SDK + SQL execution
-│   │   ├── metadata.py       # Table provisioning
-│   │   ├── dqx_profiling.py  # DQX profiler integration
-│   │   ├── dqx_rules.py      # Rule lifecycle
-│   │   └── dqx_dashboard.py  # Aggregation + alerts
-│   └── models/
-│       └── schemas.py        # Pydantic models
-├── src/app/
-│   ├── setup.component.*     # Setup wizard UI
-│   ├── dashboard.component.ts
-│   ├── catalog.component.ts
-│   ├── health.component.ts
-│   ├── rules.component.ts
-│   ├── alerts.component.ts
-│   ├── services/             # Angular HTTP services + route guard
-│   └── models/interfaces.ts  # TypeScript interfaces
-└── proxy.conf.json           # Dev proxy config
+│   ├── main.py                 # FastAPI app with page routes + API routes
+│   ├── config.py               # Settings from env + runtime config
+│   ├── __init__.py
+│   ├── templates/              # Jinja2 HTML templates
+│   │   ├── base.html           # Shared layout with navbar
+│   │   ├── base_sidebar.html   # Layout with catalog sidebar
+│   │   ├── setup.html          # First-time setup wizard
+│   │   ├── dashboard.html      # Quality overview dashboard
+│   │   ├── catalog.html        # Unity Catalog browser
+│   │   ├── schemas.html        # Schema explorer
+│   │   ├── tables.html         # Table explorer
+│   │   ├── dataset_details.html# Table detail + profiling
+│   │   ├── health.html         # Profiling history
+│   │   ├── profile_run.html    # Run detail view
+│   │   ├── rules.html          # Rule collection library
+│   │   ├── rule_collection.html# Rule accept/reject/apply
+│   │   └── alerts.html         # Alert management
+│   ├── static/js/
+│   │   ├── utils.js            # Shared API + DOM helpers
+│   │   └── setup.js            # Setup wizard logic
+│   ├── routers/                # FastAPI API routers
+│   ├── services/               # Databricks SDK + DQX integrations
+│   └── models/                 # Pydantic schemas
 ```
+
+## Deployment to Azure Databricks
+
+### Prerequisites
+
+1. Azure Databricks workspace with Unity Catalog enabled
+2. Databricks CLI installed and configured
+3. A running SQL Warehouse
+
+### Deploy
+
+```bash
+# Install Databricks CLI if needed
+pip install databricks-cli
+
+# Deploy the app
+databricks apps deploy unity-trust --source-code-path . --app-config app.yaml
+```
+
+### First-Time Setup
+
+On first launch, the setup wizard will guide you through:
+1. **SQL Warehouse** — enter your warehouse ID
+2. **Metadata Location** — choose catalog/schema for app metadata tables
+3. **Initialize** — auto-creates 4 metadata tables (profile_runs, quality_rules, dq_metrics, alerts)
+
+### Required Permissions
+
+| Permission | Scope | Purpose |
+|---|---|---|
+| `CAN USE` | SQL Warehouse | Execute queries |
+| `CREATE CATALOG` | Metastore (or `USE CATALOG` + `CREATE SCHEMA`) | Create metadata storage |
+| `SELECT` | Source tables | Profile data |
+| `CREATE TABLE` | Source schema | DQX writes `_dq_output` / `_dq_quarantine` tables |
+
+## Local Development
+
+```bash
+# Create a .env file
+cp .env.example .env
+# Edit .env with your DATABRICKS_HOST and DATABRICKS_TOKEN
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Run the server
+uvicorn backend.main:app --reload --port 8000
+```
+
+Open `http://localhost:8000` in your browser.

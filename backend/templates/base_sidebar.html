@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-1 overflow-hidden h-full">
+  <aside class="w-64 bg-[#f8fafc] border-r border-slate-200 flex flex-col shrink-0">
+    <div class="p-6">
+      <h2 class="text-sm font-semibold text-slate-900">Catalog Explorer</h2>
+      <p class="text-[10px] font-medium text-slate-500 uppercase tracking-wider mt-1">Unity Catalog Metadata</p>
+    </div>
+    <nav class="flex-1 px-4 space-y-1 overflow-y-auto">
+      <a href="/catalog" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors {{ 'bg-white text-blue-700 shadow-sm' if sidebar_active == 'catalog' else 'text-slate-600 hover:bg-slate-100' }}">
+        <span class="material-icons text-[20px]">dns</span> Catalogs
+      </a>
+      <a href="/schemas" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors {{ 'bg-white text-blue-700 shadow-sm' if sidebar_active == 'schemas' else 'text-slate-600 hover:bg-slate-100' }}">
+        <span class="material-icons text-[20px]">account_tree</span> Schemas
+      </a>
+      <a href="/tables" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors {{ 'bg-white text-blue-700 shadow-sm' if sidebar_active == 'tables' else 'text-slate-600 hover:bg-slate-100' }}">
+        <span class="material-icons text-[20px]">table_chart</span> Tables
+      </a>
+      <div id="sidebar-catalogs" class="mt-4 pt-4 border-t border-slate-200 hidden">
+        <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Available Catalogs</p>
+        <div id="sidebar-catalog-list"></div>
+      </div>
+    </nav>
+    <div id="sidebar-loading" class="px-4 pb-4 hidden">
+      <p class="text-xs text-slate-400 text-center">Loading catalogs...</p>
+    </div>
+  </aside>
+  <div class="flex-1 overflow-y-auto bg-white">
+    {% block page_content %}{% endblock %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  show('#sidebar-loading');
+  try {
+    const cats = await api.get('/catalogs');
+    if (cats.length) {
+      show('#sidebar-catalogs');
+      $('#sidebar-catalog-list').innerHTML = cats.map(c =>
+        `<a href="/schemas?catalog=${encodeURIComponent(c.name)}" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors">
+          <span class="material-icons text-[16px]">folder</span>${escHtml(c.name)}</a>`
+      ).join('');
+    }
+  } catch(e) {}
+  hide('#sidebar-loading');
+})();
+</script>
+{% block page_scripts %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,106 @@
+{% extends "base_sidebar.html" %}
+{% block page_content %}
+<div class="p-8 max-w-6xl mx-auto w-full h-full overflow-y-auto">
+  <a id="back-link" href="/catalog" class="hidden items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors mb-6">
+    <span class="material-icons" style="font-size:18px">arrow_back</span> Back to Catalogs
+  </a>
+
+  <div class="flex items-start justify-between mb-8">
+    <div>
+      <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Schema Explorer</h1>
+      <p id="subtitle" class="text-slate-500 mt-2 text-base">Select a catalog to browse schemas</p>
+    </div>
+    <div id="search-wrap" class="relative hidden">
+      <span class="material-icons absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" style="font-size:18px">search</span>
+      <input id="search" type="text" placeholder="Search schemas..."
+        class="pl-10 pr-4 py-2 bg-slate-100 border-transparent rounded-full text-sm focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none w-64 transition-all placeholder:text-slate-400">
+    </div>
+  </div>
+
+  <div id="catalog-picker" class="hidden mb-8">
+    <p class="text-sm text-slate-500 mb-4">Choose a catalog:</p>
+    <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  </div>
+
+  <div id="loading" class="hidden flex items-center justify-center py-20">
+    <div class="text-center">
+      <span class="material-icons text-blue-400 animate-spin" style="font-size:48px">sync</span>
+      <p class="text-slate-500 mt-4">Loading schemas...</p>
+    </div>
+  </div>
+
+  <div id="table-wrap" class="hidden bg-white rounded-3xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 overflow-hidden mb-8">
+    <table class="w-full text-left border-collapse">
+      <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+        <th class="p-5 pl-6 font-semibold">Schema Name</th><th class="p-5 font-semibold">Catalog</th>
+        <th class="p-5 font-semibold">Owner</th><th class="p-5 font-semibold">Description</th>
+      </tr></thead>
+      <tbody id="tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+    </table>
+  </div>
+
+  <div id="empty" class="hidden text-center py-20 text-slate-400">
+    <span class="material-icons mb-4" style="font-size:48px">search_off</span>
+    <p id="empty-msg" class="font-medium">No schemas found</p>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+let schemas = [], filtered = [], selectedCatalog = '';
+const params = new URLSearchParams(location.search);
+
+async function loadSchemas(catalog) {
+  selectedCatalog = catalog;
+  const bl = $('#back-link'); bl.classList.remove('hidden'); bl.style.display = 'inline-flex';
+  hide('#catalog-picker');
+  show('#loading');
+  $('#subtitle').innerHTML = `Schemas in <span class="font-semibold text-blue-700">${escHtml(catalog)}</span>`;
+  try {
+    schemas = await api.get(`/catalogs/${encodeURIComponent(catalog)}/schemas`);
+    filtered = schemas;
+  } catch(e) { schemas = []; filtered = []; }
+  hide('#loading');
+  if (schemas.length) { show('#search-wrap'); }
+  renderSchemas();
+}
+
+function renderSchemas() {
+  if (!filtered.length && selectedCatalog) {
+    hide('#table-wrap'); show('#empty');
+    $('#empty-msg').textContent = `No schemas found in ${selectedCatalog}`;
+    return;
+  }
+  hide('#empty');
+  if (!filtered.length) return;
+  show('#table-wrap');
+  $('#tbody').innerHTML = filtered.map(s => `
+    <tr class="hover:bg-slate-50 transition-colors cursor-pointer group" onclick="location.href='/tables?catalog=${encodeURIComponent(selectedCatalog)}&schema=${encodeURIComponent(s.name)}'">
+      <td class="p-5 pl-6"><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center shrink-0"><span class="material-icons">account_tree</span></div><p class="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">${escHtml(s.name)}</p></div></td>
+      <td class="p-5 text-slate-500 font-medium">${escHtml(s.catalog_name)}</td>
+      <td class="p-5 text-slate-500 font-medium">${escHtml(s.owner || '—')}</td>
+      <td class="p-5 text-slate-500">${escHtml(s.comment || 'No description')}</td>
+    </tr>`).join('');
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if (params.get('catalog')) {
+    loadSchemas(params.get('catalog'));
+  } else {
+    show('#catalog-picker');
+    try {
+      const cats = await api.get('/catalogs');
+      $('#catalog-grid').innerHTML = cats.map(c => `
+        <button onclick="loadSchemas('${escHtml(c.name)}')" class="p-4 bg-white rounded-2xl border border-slate-200 hover:border-blue-300 hover:shadow-md transition-all text-left">
+          <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center"><span class="material-icons">dns</span></div><div><p class="font-bold text-slate-900">${escHtml(c.name)}</p><p class="text-xs text-slate-500">${escHtml(c.comment || 'No description')}</p></div></div>
+        </button>`).join('');
+    } catch(e) {}
+  }
+  $('#search').addEventListener('input', (ev) => {
+    const q = ev.target.value.toLowerCase();
+    filtered = schemas.filter(s => s.name.toLowerCase().includes(q));
+    renderSchemas();
+  });
+});
+</script>
+{% endblock %}

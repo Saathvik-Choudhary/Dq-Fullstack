@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="p-8 max-w-6xl mx-auto w-full h-full overflow-y-auto">
+  <div class="flex items-start justify-between mb-8">
+    <div>
+      <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Dashboard</h1>
+      <p class="text-slate-500 mt-2 text-base">Data quality observability overview</p>
+    </div>
+    <div class="flex gap-3">
+      <button id="btn-7d" onclick="setTimePeriod(7)" class="px-4 py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-full text-sm">7 Days</button>
+      <button id="btn-30d" onclick="setTimePeriod(30)" class="px-4 py-2 bg-blue-600 text-white font-medium rounded-full text-sm shadow-sm">30 Days</button>
+      <button onclick="exportDashboard()" class="px-4 py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-full text-sm transition-colors flex items-center gap-2">
+        <span class="material-icons" style="font-size:16px">download</span> Generate Report
+      </button>
+    </div>
+  </div>
+
+  <div id="loading" class="flex items-center justify-center py-20">
+    <div class="text-center">
+      <span class="material-icons text-blue-400 animate-spin" style="font-size:48px">sync</span>
+      <p class="text-slate-500 mt-4">Loading dashboard...</p>
+    </div>
+  </div>
+
+  <div id="content" class="hidden">
+    <div id="kpi-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8"></div>
+    <div id="trend-section" class="hidden bg-white rounded-3xl p-6 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 mb-8">
+      <h3 class="text-lg font-bold text-slate-900 mb-4">Quality Trend</h3>
+      <div id="trend-bars" class="flex items-end gap-2 h-32"></div>
+    </div>
+    <div id="risk-section" class="hidden bg-white rounded-3xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 overflow-hidden mb-8">
+      <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+        <h3 class="text-lg font-bold text-slate-900">At-Risk Datasets</h3>
+        <a href="/health" class="text-sm font-medium text-blue-600 hover:text-blue-700">View All</a>
+      </div>
+      <table class="w-full text-left border-collapse">
+        <thead><tr class="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+          <th class="p-4 pl-6 font-semibold">Table</th><th class="p-4 font-semibold">Trust Score</th>
+          <th class="p-4 font-semibold">Errors</th><th class="p-4 font-semibold">Checked</th>
+        </tr></thead>
+        <tbody id="risk-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+      </table>
+    </div>
+    <div id="empty-state" class="hidden text-center py-20 text-slate-400">
+      <span class="material-icons mb-4" style="font-size:48px">dashboard</span>
+      <p class="font-medium">No data yet</p>
+      <p class="text-sm mt-1">Start by browsing the <a href="/catalog" class="text-blue-600 hover:underline">Catalog</a> and profiling tables</p>
+    </div>
+  </div>
+
+  <div class="mt-8 pt-6 border-t border-slate-200 flex justify-between items-center text-xs text-slate-500 pb-8">
+    <p>&copy; 2026 UnityTrust Data Observability</p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let summary = {total_tables_monitored:0,global_trust_score:0,total_profile_runs:0,active_rules:0,total_alerts:0,tables_at_risk:0};
+let trends = [], atRiskTables = [], timePeriod = 30;
+
+function setTimePeriod(d) {
+  timePeriod = d;
+  $('#btn-7d').className = d===7 ? 'px-4 py-2 bg-blue-600 text-white font-medium rounded-full text-sm shadow-sm' : 'px-4 py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-full text-sm';
+  $('#btn-30d').className = d===30 ? 'px-4 py-2 bg-blue-600 text-white font-medium rounded-full text-sm shadow-sm' : 'px-4 py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-full text-sm';
+  loadDashboard();
+}
+
+function renderKpis() {
+  const s = summary;
+  const alertBg = s.total_alerts > 0 ? 'bg-red-50 text-red-600' : 'bg-slate-50 text-slate-400';
+  const alertIcon = s.total_alerts > 0 ? 'warning' : 'check_circle';
+  const alertColor = s.total_alerts > 0 ? 'text-red-600' : 'text-slate-900';
+  $('#kpi-cards').innerHTML = `
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100">
+      <div class="flex justify-between items-start mb-3"><div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600"><span class="material-icons">monitoring</span></div><span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tables</span></div>
+      <h3 class="text-3xl font-bold text-slate-900">${s.total_tables_monitored}</h3><p class="text-sm text-slate-500 mt-1">monitored</p></div>
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100">
+      <div class="flex justify-between items-start mb-3"><div class="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600"><span class="material-icons">verified_user</span></div><span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Trust</span></div>
+      <h3 class="text-3xl font-bold text-slate-900">${s.global_trust_score} / 10</h3>
+      <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden mt-2"><div class="bg-emerald-500 h-full rounded-full" style="width:${s.global_trust_score*10}%"></div></div></div>
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100">
+      <div class="flex justify-between items-start mb-3"><div class="w-10 h-10 rounded-full bg-purple-50 flex items-center justify-center text-purple-600"><span class="material-icons">rule</span></div><span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Active Rules</span></div>
+      <h3 class="text-3xl font-bold text-slate-900">${s.active_rules}</h3><p class="text-sm text-slate-500 mt-1">${s.total_profile_runs} profile runs</p></div>
+    <div class="bg-white rounded-2xl p-5 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100">
+      <div class="flex justify-between items-start mb-3"><div class="w-10 h-10 rounded-full flex items-center justify-center ${alertBg}"><span class="material-icons">${alertIcon}</span></div><span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Alerts</span></div>
+      <h3 class="text-3xl font-bold ${alertColor}">${s.total_alerts}</h3><p class="text-sm text-slate-500 mt-1">${s.tables_at_risk} at-risk tables</p></div>`;
+}
+
+function renderTrends() {
+  if (!trends.length) { hide('#trend-section'); return; }
+  show('#trend-section');
+  $('#trend-bars').innerHTML = trends.map(p => {
+    const color = p.trust_score >= 8 ? 'bg-emerald-400' : p.trust_score >= 5 ? 'bg-amber-400' : 'bg-red-400';
+    return `<div class="flex-1 flex flex-col items-center gap-1"><div class="w-full rounded-t-sm transition-all ${color}" style="height:${p.trust_score*10}%"></div><span class="text-[9px] text-slate-400 truncate max-w-full">${escHtml((p.date||'').slice(-5))}</span></div>`;
+  }).join('');
+}
+
+function renderRisk() {
+  if (!atRiskTables.length) { hide('#risk-section'); return; }
+  show('#risk-section');
+  $('#risk-tbody').innerHTML = atRiskTables.map(t => {
+    const sc = scoreColor(t.trust_score);
+    return `<tr class="hover:bg-slate-50 transition-colors"><td class="p-4 pl-6 font-medium text-slate-900 font-mono text-xs">${escHtml(t.table_full_name)}</td><td class="p-4"><span class="font-bold ${sc}">${t.trust_score}</span></td><td class="p-4 text-red-600 font-bold">${t.error_rows}</td><td class="p-4 text-slate-500">${escHtml(t.checked_at)}</td></tr>`;
+  }).join('');
+}
+
+async function loadDashboard() {
+  show('#loading'); hide('#content');
+  try {
+    const [s, t, r] = await Promise.all([
+      api.get('/dashboard/summary'), api.get('/dashboard/trends', {days: timePeriod}), api.get('/dashboard/at-risk')
+    ]);
+    summary = s; trends = t; atRiskTables = r;
+  } catch(e) {}
+  hide('#loading'); show('#content');
+  renderKpis(); renderTrends(); renderRisk();
+  if (summary.total_tables_monitored === 0) show('#empty-state'); else hide('#empty-state');
+}
+
+function exportDashboard() {
+  downloadJson({ summary, trends, atRiskTables, generatedAt: new Date().toISOString() },
+    `dashboard-report-${new Date().toISOString().split('T')[0]}.json`);
+}
+
+document.addEventListener('DOMContentLoaded', loadDashboard);
+</script>
+{% endblock %}
