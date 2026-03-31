@@ -1,0 +1,56 @@
+================================================================================
+UnityTrust Data Observability - Project Overview
+================================================================================
+
+PROJECT VISION
+--------------
+UnityTrust is a scalable data profiling and automated Data Quality (DQ) framework designed specifically for deployment within Azure Databricks. The ultimate goal of this application is to provide a seamless, secure, and highly scalable interface to explore, profile, and enforce data quality rules directly on top of Azure Unity Catalogs.
+
+By deploying directly within the Databricks workspace, the application ensures that data never leaves the secure boundary, while leveraging the underlying power of Spark (via a DQX execution engine) to handle massive datasets that traditional profiling tools struggle with.
+
+CURRENT CAPABILITIES (FRONTEND UI)
+----------------------------------
+The application currently features a fully interactive, responsive frontend built with Angular 21 and Tailwind CSS. It simulates the user experience of the final product with the following functional modules:
+
+1. Catalog Explorer (Dataset Management)
+   - Browse and search through Catalogs, Schemas, and Tables.
+   - Interactive filtering (All, Recently Profiled, Low Quality, High Risk).
+   - Deep-dive Dataset Details view showing schema statistics, active DQ rules, recent profiling results, and metadata (e.g., Delta Lake format, S3/ADLS locations).
+
+2. Health & Profiling History
+   - Monitor the execution reliability and trust trends across all managed datasets.
+   - Time-series filtering (Last 24h, 7 Days, 30 Days).
+   - Detailed Profile Run view showing exact rows processed, rules evaluated, execution duration, and individual rule pass/fail metrics.
+
+3. Rule Library & Automated Rule Generation
+   - Manage "Rule Collections" rather than isolated rules, allowing for bulk assignments to datasets.
+   - Review interface for AI/System-generated rules: Users can inspect suggested rules based on profiling runs and explicitly "Accept" or "Reject" them (e.g., "transaction_id must not be null", "amount > 0").
+   - Direct mapping between Rule Collections and specific historical profile runs.
+
+4. Dashboard & Alerts
+   - High-level observability metrics, global trust scores, and system alerts.
+
+ULTIMATE DEPLOYMENT GOALS & ARCHITECTURE
+----------------------------------------
+To transition this UI into a fully functional Databricks-native application, the following backend architecture is targeted:
+
+1. Scalable Data Profiling Layer
+   - Replace default, memory-heavy profiling with scalable approaches (e.g., statistical sampling, distributed metrics calculation, incremental profiling).
+   - Direct integration with Azure Unity Catalog to fetch metadata, lineage, and access controls.
+
+2. Automated Rule Generation Layer
+   - Analyze profiling outputs to automatically suggest DQ rules.
+   - Store rules in a central Unity Catalog rules table.
+   - Implement a robust rule lifecycle (rules are reused and only updated when schema/data patterns significantly drift).
+
+3. DQ Execution Layer (DQX Engine)
+   - Push down rule execution to Spark DataFrames via a custom DQX engine.
+   - Ensure high performance on petabyte-scale data without hitting driver node limits.
+
+TECH STACK
+----------
+- Frontend: Angular 21 (Zoneless, Standalone Components, Signals)
+- Styling: Tailwind CSS, Angular Material Icons
+- Routing: Angular Router with Server-Side Rendering (SSR)
+- Target Backend: Node.js/Python bridging to Databricks SQL Warehouses / Spark Clusters
+- Target Storage: Azure Data Lake Storage (ADLS) via Unity Catalog
