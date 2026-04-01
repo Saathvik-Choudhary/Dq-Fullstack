@@ -12,6 +12,12 @@ from backend.services.metadata import ensure_metadata_tables
 def get_dashboard_summary() -> dict:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        return {
+            "total_tables_monitored": 0, "global_trust_score": 0.0,
+            "total_profile_runs": 0, "active_rules": 0,
+            "total_alerts": 0, "tables_at_risk": 0,
+        }
 
     tables_row = execute_sql(f"SELECT COUNT(DISTINCT table_full_name) as cnt FROM {prefix}.profile_runs")
     runs_row = execute_sql(f"SELECT COUNT(*) as cnt FROM {prefix}.profile_runs")
@@ -33,6 +39,8 @@ def get_dashboard_summary() -> dict:
 def get_quality_trends(days: int = 30) -> list[dict]:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        return []
     return execute_sql(f"""
         SELECT DATE(checked_at) as date, AVG(trust_score) as trust_score,
                COUNT(DISTINCT table_full_name) as tables_checked
@@ -45,6 +53,8 @@ def get_quality_trends(days: int = 30) -> list[dict]:
 def get_at_risk_tables() -> list[dict]:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        return []
     return execute_sql(f"""
         SELECT table_full_name, trust_score, error_rows, total_rows, checked_at
         FROM {prefix}.dq_metrics
@@ -57,6 +67,8 @@ def get_at_risk_tables() -> list[dict]:
 def get_alerts(acknowledged: Optional[bool] = None) -> list[dict]:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        return []
     where = ""
     if acknowledged is not None:
         where = f"WHERE acknowledged = {str(acknowledged).lower()}"
@@ -66,6 +78,8 @@ def get_alerts(acknowledged: Optional[bool] = None) -> list[dict]:
 def acknowledge_alert(alert_id: str) -> bool:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        raise RuntimeError("Unity Catalog metadata is not configured.")
     execute_sql(f"UPDATE {prefix}.alerts SET acknowledged = true WHERE alert_id = '{alert_id}'")
     return True
 
@@ -73,6 +87,8 @@ def acknowledge_alert(alert_id: str) -> bool:
 def assign_alert(alert_id: str, assigned_to: str) -> bool:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        raise RuntimeError("Unity Catalog metadata is not configured.")
     execute_sql(f"UPDATE {prefix}.alerts SET assigned_to = '{assigned_to}' WHERE alert_id = '{alert_id}'")
     return True
 
@@ -81,6 +97,8 @@ def generate_alerts_from_metrics():
     """Check latest metrics and generate alerts for quality drops."""
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        return
     low_score_tables = execute_sql(f"""
         SELECT table_full_name, trust_score, checked_at FROM {prefix}.dq_metrics
         WHERE trust_score < 7.0 AND checked_at >= dateadd(HOUR, -24, current_timestamp())

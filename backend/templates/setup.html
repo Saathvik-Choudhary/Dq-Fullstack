@@ -19,10 +19,8 @@
         <div class="text-sm">
           <p class="font-bold text-amber-800 mb-2">Prerequisites</p>
           <ul class="space-y-1.5 text-amber-700">
-            <li class="flex items-start gap-2"><span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded mt-0.5 shrink-0">1</span><span><strong>SQL Warehouse</strong> must be running. The app's service principal needs <code class="bg-amber-100 px-1 rounded">CAN USE</code> permission on it.</span></li>
-            <li class="flex items-start gap-2"><span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded mt-0.5 shrink-0">2</span><span><strong>Unity Catalog</strong> must be enabled. Service principal needs <code class="bg-amber-100 px-1 rounded">CREATE CATALOG</code> on the metastore, or <code class="bg-amber-100 px-1 rounded">USE CATALOG</code> + <code class="bg-amber-100 px-1 rounded">CREATE SCHEMA</code> if the catalog already exists.</span></li>
-            <li class="flex items-start gap-2"><span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded mt-0.5 shrink-0">3</span><span><strong>Service Principal</strong> (auto-assigned by Databricks Apps) must have <code class="bg-amber-100 px-1 rounded">SELECT</code> on the catalogs/schemas/tables you want to profile.</span></li>
-            <li class="flex items-start gap-2"><span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded mt-0.5 shrink-0">4</span><span><strong>DQX Output</strong>: To run quality checks, the service principal also needs <code class="bg-amber-100 px-1 rounded">CREATE TABLE</code> on the source table's schema (DQX writes <code class="bg-amber-100 px-1 rounded">_dq_output</code> / <code class="bg-amber-100 px-1 rounded">_dq_quarantine</code> tables alongside your data).</span></li>
+            <li class="flex items-start gap-2"><span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded mt-0.5 shrink-0">1</span><span><strong>SQL Warehouse</strong> (required) must be running. The app's service principal needs <code class="bg-amber-100 px-1 rounded">CAN USE</code> permission on it.</span></li>
+            <li class="flex items-start gap-2"><span class="font-mono text-xs bg-amber-100 px-1.5 py-0.5 rounded mt-0.5 shrink-0">2</span><span><strong>Unity Catalog</strong> (optional) &mdash; if available, you can configure metadata storage. Requires <code class="bg-amber-100 px-1 rounded">CREATE CATALOG</code> or <code class="bg-amber-100 px-1 rounded">USE CATALOG</code> + <code class="bg-amber-100 px-1 rounded">CREATE SCHEMA</code>.</span></li>
           </ul>
         </div>
       </div>
@@ -37,11 +35,42 @@
       <div id="step-2" class="p-8 hidden"></div>
       <div id="step-3" class="p-8 hidden"></div>
     </div>
-    <p class="text-center text-xs text-slate-400 mt-6">&copy; 2026 UnityTrust Data Observability</p>
+    {% if allow_skip_setup %}
+    <div class="text-center mt-6">
+      <button id="skip-setup-btn" onclick="skipSetup()" class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-600 transition-colors font-medium">
+        <span class="material-icons" style="font-size:16px">skip_next</span> Skip setup for testing
+      </button>
+    </div>
+    {% endif %}
+    <p class="text-center text-xs text-slate-400 mt-4">&copy; 2026 UnityTrust Data Observability</p>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/js/setup.js"></script>
+{% if allow_skip_setup %}
+<script>
+async function skipSetup() {
+  const btn = document.getElementById('skip-setup-btn');
+  btn.disabled = true;
+  btn.textContent = 'Skipping...';
+  try {
+    const res = await fetch('/api/setup/skip', { method: 'POST' });
+    if (res.ok) {
+      window.location.href = '/dashboard';
+    } else {
+      const data = await res.json();
+      alert('Skip failed: ' + (data.detail || 'Unknown error'));
+      btn.disabled = false;
+      btn.textContent = 'Skip setup for testing';
+    }
+  } catch (e) {
+    alert('Skip failed: ' + e.message);
+    btn.disabled = false;
+    btn.textContent = 'Skip setup for testing';
+  }
+}
+</script>
+{% endif %}
 {% endblock %}

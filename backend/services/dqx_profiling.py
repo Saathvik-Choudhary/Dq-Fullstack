@@ -19,6 +19,11 @@ def profile_table(table_full_name: str, sample_fraction: float = 0.3, limit: int
     ensure_metadata_tables()
     settings = get_settings()
     prefix = settings.metadata_prefix
+    if not prefix:
+        raise RuntimeError(
+            "Unity Catalog metadata is not configured. "
+            "Run setup with catalog/schema to enable profiling."
+        )
     ws = get_workspace_client()
     run_id = str(uuid.uuid4())[:8]
     started_at = datetime.now(timezone.utc)
@@ -119,6 +124,8 @@ def _build_column_profiles(summary_stats) -> list[dict]:
 def get_profile_runs(time_filter: str = "30d") -> list[dict]:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        return []
     days = {"24h": "1", "7d": "7", "30d": "30"}.get(time_filter, "30")
     return execute_sql(f"""
         SELECT run_id, table_full_name, status, started_at, completed_at,
@@ -132,6 +139,8 @@ def get_profile_runs(time_filter: str = "30d") -> list[dict]:
 def get_profile_run_detail(run_id: str) -> Optional[dict]:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        return None
     rows = execute_sql(f"SELECT * FROM {prefix}.profile_runs WHERE run_id = '{run_id}'")
     if not rows:
         return None

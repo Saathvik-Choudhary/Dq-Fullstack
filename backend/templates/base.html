@@ -20,7 +20,7 @@
       <div class="flex items-center gap-8 h-full">
         <div class="text-xl font-bold text-blue-700 tracking-tight">UnityTrust</div>
         <nav class="flex items-center gap-6 h-full">
-          {% for item in [('dashboard','Dashboard'),('catalog','Catalog'),('health','Health'),('rules','Rules'),('alerts','Alerts')] %}
+          {% for item in [('dashboard','Dashboard'),('catalog','Catalog'),('dq-runs','DQ Runs'),('health','Health'),('rules','Rules'),('alerts','Alerts')] %}
           <a href="/{{ item[0] }}" class="h-16 flex items-center text-sm font-medium transition-colors {{ 'text-blue-700 border-b-2 border-blue-700' if active == item[0] else 'text-slate-500 hover:text-slate-900' }}">{{ item[1] }}</a>
           {% endfor %}
         </nav>

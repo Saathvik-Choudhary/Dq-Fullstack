@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex-1 overflow-auto p-6">
+  <div class="max-w-7xl mx-auto">
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900 tracking-tight">DQ Runs</h1>
+        <p class="text-sm text-slate-500 mt-1">Select tables from your warehouse and run or schedule data quality checks.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Table Browser -->
+      <div class="lg:col-span-2">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="font-semibold text-slate-900 flex items-center gap-2">
+              <span class="material-icons text-blue-600" style="font-size:20px">storage</span> Table Browser
+            </h2>
+            <span id="selected-count" class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full hidden">0 selected</span>
+          </div>
+          <div id="table-browser" class="p-4 min-h-[300px]">
+            <div class="flex items-center justify-center py-12 text-slate-400">
+              <span class="material-icons animate-spin mr-2">sync</span> Loading catalogs...
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Actions Panel -->
+      <div class="space-y-6">
+        <!-- Run Now -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <h3 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
+            <span class="material-icons text-emerald-600" style="font-size:20px">play_circle</span> Run Now
+          </h3>
+          <p class="text-xs text-slate-500 mb-4">Immediately profile all selected tables.</p>
+          <button id="btn-run-now" disabled class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-xl text-sm transition-colors flex items-center justify-center gap-2">
+            <span class="material-icons" style="font-size:18px">play_arrow</span> Run DQ Check
+          </button>
+          <div id="run-result" class="hidden mt-4"></div>
+        </div>
+
+        <!-- Schedule -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <h3 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
+            <span class="material-icons text-blue-600" style="font-size:20px">schedule</span> Schedule
+          </h3>
+          <p class="text-xs text-slate-500 mb-4">Create a recurring DQ run for selected tables.</p>
+          <div class="space-y-3 mb-4">
+            <input id="schedule-name" type="text" placeholder="Schedule name" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 outline-none">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1.5">Frequency</label>
+              <select id="schedule-preset" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 outline-none bg-white">
+                <option value="0 */6 * * *">Every 6 hours</option>
+                <option value="0 0 * * *" selected>Daily at midnight</option>
+                <option value="0 8 * * 1-5">Weekdays at 8 AM</option>
+                <option value="0 0 * * 0">Weekly (Sunday midnight)</option>
+                <option value="custom">Custom cron...</option>
+              </select>
+            </div>
+            <input id="schedule-cron" type="text" placeholder="e.g. 0 8 * * *" class="hidden w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:border-blue-500 focus:ring-1 focus:ring-blue-200 outline-none">
+          </div>
+          <button id="btn-schedule" disabled class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-xl text-sm transition-colors flex items-center justify-center gap-2">
+            <span class="material-icons" style="font-size:18px">event</span> Create Schedule
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Existing Schedules -->
+    <div class="mt-8">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100">
+          <h2 class="font-semibold text-slate-900 flex items-center gap-2">
+            <span class="material-icons text-violet-600" style="font-size:20px">event_repeat</span> Scheduled Runs
+          </h2>
+        </div>
+        <div id="schedules-list" class="p-4">
+          <p class="text-sm text-slate-400 text-center py-6">Loading schedules...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/dq_runs.js"></script>
+{% endblock %}

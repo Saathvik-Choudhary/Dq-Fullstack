@@ -9,11 +9,20 @@ command:
 env:
   - name: DATABRICKS_WAREHOUSE_ID
     description: SQL Warehouse ID for query execution
+    value_from: sql_warehouse
   - name: DQ_APP_CATALOG
-    description: Unity Catalog name for DQ app metadata
-    value: dq_app
+    description: "Unity Catalog name for metadata (leave empty if no UC access)"
+    value: ""
   - name: DQ_APP_SCHEMA
-    description: Schema name for DQ app metadata tables
-    value: metadata
+    description: "Schema name for metadata tables (leave empty if no UC access)"
+    value: ""
   - name: APP_ENV
     value: prod
+
+resources:
+  - name: sql_warehouse
+    description: SQL Warehouse used for all query execution, profiling, and DQ checks
+    type: sql_warehouse
+  - name: app_service_principal
+    description: Service principal identity for Unity Catalog and warehouse access
+    type: service_principal

@@ -11,12 +11,14 @@ _initialized = False
 
 
 def ensure_metadata_tables():
-    """Create the DQ app metadata tables if they don't exist."""
+    """Create the DQ app metadata tables if they don't exist.
+    Skips entirely when Unity Catalog is not configured.
+    """
     global _initialized
     if _initialized:
         return
     settings = get_settings()
-    if not settings.is_configured:
+    if not settings.is_configured or not settings.has_unity_catalog:
         return
     prefix = settings.metadata_prefix
 

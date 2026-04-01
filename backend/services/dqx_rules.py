@@ -11,6 +11,8 @@ from backend.services.metadata import ensure_metadata_tables
 def get_rule_collections() -> list[dict]:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        return []
     return execute_sql(f"""
         SELECT collection_id, table_full_name,
                MIN(created_at) as created_at, COUNT(*) as total_rules,
@@ -25,6 +27,8 @@ def get_rule_collections() -> list[dict]:
 def get_collection_rules(collection_id: str) -> list[dict]:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        return []
     return execute_sql(f"""
         SELECT * FROM {prefix}.quality_rules
         WHERE collection_id = '{collection_id}' ORDER BY column_name, rule_name
@@ -34,6 +38,8 @@ def get_collection_rules(collection_id: str) -> list[dict]:
 def update_rule_status(rule_id: str, status: str) -> bool:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        raise RuntimeError("Unity Catalog metadata is not configured.")
     execute_sql(f"UPDATE {prefix}.quality_rules SET status = '{status}' WHERE rule_id = '{rule_id}'")
     return True
 
@@ -41,6 +47,8 @@ def update_rule_status(rule_id: str, status: str) -> bool:
 def accept_all_rules(collection_id: str) -> int:
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        raise RuntimeError("Unity Catalog metadata is not configured.")
     execute_sql(f"""
         UPDATE {prefix}.quality_rules SET status = 'accepted'
         WHERE collection_id = '{collection_id}' AND status = 'pending'
@@ -58,6 +66,8 @@ def apply_quality_checks(collection_id: str, table_full_name: str) -> dict:
 
     ensure_metadata_tables()
     prefix = get_settings().metadata_prefix
+    if not prefix:
+        raise RuntimeError("Unity Catalog metadata is not configured.")
     ws = get_workspace_client()
 
     accepted_rules = execute_sql(f"""

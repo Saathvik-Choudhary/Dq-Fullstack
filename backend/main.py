@@ -5,11 +5,11 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from backend.config import get_settings
-from backend.routers import catalog, profiling, rules, dashboard, alerts, setup
+from backend.routers import catalog, profiling, rules, dashboard, alerts, setup, scheduler
 
 load_dotenv()
 
@@ -19,10 +19,14 @@ templates = Jinja2Templates(directory=str(BACKEND_DIR / "templates"))
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from backend.services.scheduler import start_scheduler, stop_scheduler
+
     settings = get_settings()
     print(f"UnityTrust DQ App starting in {settings.app_env} mode")
     print(f"Databricks host: {settings.databricks_host or '(auto-detected)'}")
+    start_scheduler()
     yield
+    stop_scheduler()
     print("UnityTrust DQ App shutting down")
 
 
@@ -48,6 +52,7 @@ app.include_router(profiling.router)
 app.include_router(rules.router)
 app.include_router(dashboard.router)
 app.include_router(alerts.router)
+app.include_router(scheduler.router)
 
 
 @app.get("/api/health")
@@ -70,77 +75,92 @@ def index():
 
 @app.get("/setup", response_class=HTMLResponse)
 def setup_page(request: Request):
-    return templates.TemplateResponse("setup.html", {"request": request, "hide_navbar": True})
+    s = get_settings()
+    return templates.TemplateResponse(
+        request,
+        "setup.html",
+        context={
+            "hide_navbar": True,
+            "allow_skip_setup": not s.is_production,
+        },
+    )
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard_page(request: Request):
     r = _guard(request)
     if r: return r
-    return templates.TemplateResponse("dashboard.html", {"request": request, "active": "dashboard"})
+    return templates.TemplateResponse(request, "dashboard.html", context={"active": "dashboard"})
 
 
 @app.get("/catalog", response_class=HTMLResponse)
 def catalog_page(request: Request):
     r = _guard(request)
     if r: return r
-    return templates.TemplateResponse("catalog.html", {"request": request, "active": "catalog", "sidebar_active": "catalog"})
+    return templates.TemplateResponse(request, "catalog.html", context={"active": "catalog", "sidebar_active": "catalog"})
 
 
 @app.get("/schemas", response_class=HTMLResponse)
 def schemas_page(request: Request):
     r = _guard(request)
     if r: return r
-    return templates.TemplateResponse("schemas.html", {"request": request, "active": "catalog", "sidebar_active": "schemas"})
+    return templates.TemplateResponse(request, "schemas.html", context={"active": "catalog", "sidebar_active": "schemas"})
 
 
 @app.get("/tables", response_class=HTMLResponse)
 def tables_page(request: Request):
     r = _guard(request)
     if r: return r
-    return templates.TemplateResponse("tables.html", {"request": request, "active": "catalog", "sidebar_active": "tables"})
+    return templates.TemplateResponse(request, "tables.html", context={"active": "catalog", "sidebar_active": "tables"})
 
 
 @app.get("/catalog/dataset/{dataset_name:path}", response_class=HTMLResponse)
 def dataset_details_page(request: Request, dataset_name: str):
     r = _guard(request)
     if r: return r
-    return templates.TemplateResponse("dataset_details.html", {"request": request, "active": "catalog", "sidebar_active": "", "dataset_name": dataset_name})
+    return templates.TemplateResponse(request, "dataset_details.html", context={"active": "catalog", "sidebar_active": "", "dataset_name": dataset_name})
 
 
 @app.get("/health", response_class=HTMLResponse)
 def health_page(request: Request):
     r = _guard(request)
     if r: return r
-    return templates.TemplateResponse("health.html", {"request": request, "active": "health"})
+    return templates.TemplateResponse(request, "health.html", context={"active": "health"})
 
 
 @app.get("/health/run/{run_id}", response_class=HTMLResponse)
 def profile_run_page(request: Request, run_id: str):
     r = _guard(request)
     if r: return r
-    return templates.TemplateResponse("profile_run.html", {"request": request, "active": "health", "run_id": run_id})
+    return templates.TemplateResponse(request, "profile_run.html", context={"active": "health", "run_id": run_id})
 
 
 @app.get("/rules", response_class=HTMLResponse)
 def rules_page(request: Request):
     r = _guard(request)
     if r: return r
-    return templates.TemplateResponse("rules.html", {"request": request, "active": "rules"})
+    return templates.TemplateResponse(request, "rules.html", context={"active": "rules"})
 
 
 @app.get("/rules/collection/{collection_id}", response_class=HTMLResponse)
 def rule_collection_page(request: Request, collection_id: str):
     r = _guard(request)
     if r: return r
-    return templates.TemplateResponse("rule_collection.html", {"request": request, "active": "rules", "collection_id": collection_id})
+    return templates.TemplateResponse(request, "rule_collection.html", context={"active": "rules", "collection_id": collection_id})
 
 
 @app.get("/alerts", response_class=HTMLResponse)
 def alerts_page(request: Request):
     r = _guard(request)
     if r: return r
-    return templates.TemplateResponse("alerts.html", {"request": request, "active": "alerts"})
+    return templates.TemplateResponse(request, "alerts.html", context={"active": "alerts"})
+
+
+@app.get("/dq-runs", response_class=HTMLResponse)
+def dq_runs_page(request: Request):
+    r = _guard(request)
+    if r: return r
+    return templates.TemplateResponse(request, "dq_runs.html", context={"active": "dq-runs"})
 
 
 app.mount("/static", StaticFiles(directory=str(BACKEND_DIR / "static")), name="static")
@@ -152,4 +172,4 @@ FAVICON_PATH = BACKEND_DIR / "static" / "favicon.ico"
 def favicon():
     if FAVICON_PATH.exists():
         return FileResponse(str(FAVICON_PATH))
-    return RedirectResponse(url="/static/favicon.ico")
+    return Response(status_code=204)

@@ -54,12 +54,6 @@ class ProfileRunRequest(BaseModel):
     limit: int = 1000
 
 
-class BatchProfileRequest(BaseModel):
-    patterns: list[str]
-    sample_fraction: float = 0.3
-    limit: int = 1000
-
-
 class ProfileRunSummary(BaseModel):
     run_id: str
     table_full_name: str
